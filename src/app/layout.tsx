@@ -23,7 +23,7 @@ const devanagari = Noto_Serif_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: "Smaran (स्मरण) — Explainable Memory-Care Platform",
+  title: "Smaran (स्मरण) — Music & Memory Care",
   description:
     "Non-pharmacological reminiscence therapy for dementia & Alzheimer's. Music-anchored autobiographical recall, iso-principle acoustic deceleration for sundowning, and explainable clinical decision support. Caregiver-proxy consent model.",
   keywords: [
@@ -38,12 +38,23 @@ export const metadata: Metadata = {
     "MMSE",
   ],
   authors: [{ name: "Smaran" }],
-  icons: { icon: "/logo.svg" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/smaran-icon.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+  },
   openGraph: {
-    title: "Smaran (स्मरण) — Explainable Memory-Care Platform",
+    title: "Smaran (स्मरण) — Music & Memory Care",
     description:
       "Drug-free reminiscence therapy for dementia: era-filtered music, photo anchoring, iso-principle acoustic deceleration.",
     type: "website",
+    images: ["/smaran-logo.png"],
   },
 };
 

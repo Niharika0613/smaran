@@ -22,6 +22,11 @@ export function LoungeTopBar({
     >
       {/* Brand + listener */}
       <div className="flex items-center gap-3 min-w-0">
+        <img
+          src="/smaran-icon.png"
+          alt="Smaran Logo"
+          className="size-8 rounded-lg object-contain shadow-sm"
+        />
         <div className="flex items-baseline gap-2 whitespace-nowrap">
           <span className="font-display text-2xl md:text-[1.75rem] font-semibold tracking-tight text-foreground leading-none">
             Smaran

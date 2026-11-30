@@ -168,12 +168,9 @@ function Turntable() {
         <div className="absolute inset-0 vinyl-grooves" />
         <div className="absolute inset-0 vinyl-sheen" />
 
-        {/* center label — the one bordeaux moment on the record */}
-        <div className="absolute left-1/2 top-1/2 flex size-[33%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full vinyl-label">
-          <Disc3 className="size-4 text-primary-foreground/85" />
-          <span className="mt-1 font-deva text-[0.72rem] leading-none text-primary-foreground/90 deva-glow">
-            स्मरण
-          </span>
+        {/* center label — the glowing emblem */}
+        <div className="absolute left-1/2 top-1/2 flex size-[33%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full vinyl-label overflow-hidden">
+          <img src="/smaran-icon.png" alt="Smaran" className="size-11 object-contain drop-shadow" />
         </div>
 
         {/* spindle */}
@@ -739,13 +736,20 @@ export function LandingView() {
           <div className="grad-line" />
           <div className="mx-auto max-w-7xl px-6 py-10 lg:px-10">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex items-baseline gap-2.5">
-                <span className="font-display text-xl font-semibold tracking-tight text-foreground">
-                  Smaran
-                </span>
-                <span className="font-deva text-sm text-primary deva-glow">
-                  स्मरण
-                </span>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/smaran-icon.png"
+                  alt="Smaran Logo"
+                  className="size-8 rounded-lg object-contain shadow-sm"
+                />
+                <div className="flex items-baseline gap-2">
+                  <span className="font-display text-xl font-semibold tracking-tight text-foreground">
+                    Smaran
+                  </span>
+                  <span className="font-deva text-sm text-primary deva-glow">
+                    स्मरण
+                  </span>
+                </div>
               </div>
               <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
                 Smaran is a companion prototype, not a medical device. It does

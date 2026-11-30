@@ -60,9 +60,16 @@ function initialsOf(name: string) {
 
 function Brand({ onClick }: { onClick?: () => void }) {
   return (
-    <button onClick={onClick} className="flex items-baseline gap-2 min-h-11" aria-label="Smaran — go home">
-      <span className="font-display text-2xl tracking-tight grad-text">Smaran</span>
-      <span className="font-deva text-base text-primary/80 deva-glow" aria-hidden>स्मरण</span>
+    <button onClick={onClick} className="flex items-center gap-2.5 min-h-11 group" aria-label="Smaran — go home">
+      <img
+        src="/smaran-icon.png"
+        alt="Smaran Logo"
+        className="size-8 rounded-lg object-contain shadow-sm transition-transform group-hover:scale-105"
+      />
+      <div className="flex items-baseline gap-1.5">
+        <span className="font-display text-2xl tracking-tight grad-text">Smaran</span>
+        <span className="font-deva text-base text-primary/80 deva-glow" aria-hidden>स्मरण</span>
+      </div>
     </button>
   );
 }

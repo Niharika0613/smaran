@@ -1,0 +1,1139 @@
+     1→"use client";
+     2→
+     3→import * as React from "react";
+     4→import { useQuery } from "@tanstack/react-query";
+     5→import { motion, useReducedMotion, type Variants } from "framer-motion";
+     6→import { toast } from "sonner";
+     7→import {
+     8→  Activity,
+     9→  ArrowRight,
+    10→  Brain,
+    11→  CalendarClock,
+    12→  ClipboardList,
+    13→  Disc3,
+    14→  FileText,
+    15→  Headphones,
+    16→  HeartPulse,
+    17→  Images,
+    18→  Lock,
+    19→  Music,
+    20→  Pause,
+    21→  Play,
+    22→  Quote,
+    23→  Radio,
+    24→  ShieldCheck,
+    25→  Sparkles,
+    26→  Stethoscope,
+    27→  Sunset,
+    28→  UserPlus,
+    29→  Users,
+    30→  Volume2,
+    31→  Waves,
+    32→} from "lucide-react";
+    33→
+    34→import { cn } from "@/lib/utils";
+    35→import { useSmaranStore } from "@/lib/store/smaran-store";
+    36→import { Badge } from "@/components/ui/badge";
+    37→import { Button } from "@/components/ui/button";
+    38→import {
+    39→  Card,
+    40→  CardContent,
+    41→  CardDescription,
+    42→  CardFooter,
+    43→  CardHeader,
+    44→  CardTitle,
+    45→} from "@/components/ui/card";
+    46→import { Separator } from "@/components/ui/separator";
+    47→import { Skeleton } from "@/components/ui/skeleton";
+    48→import { ThemeToggle } from "@/components/smaran/theme-toggle";
+    49→import { Toaster as SonnerToaster } from "@/components/ui/sonner";
+    50→
+    51→// ─── Types ───────────────────────────────────────────────────────────────────
+    52→interface PatientSummary {
+    53→  id: string;
+    54→  name: string;
+    55→  birthYear: number;
+    56→  hometown: string;
+    57→  culture: string;
+    58→  diagnosis: string;
+    59→  primaryLanguage: string;
+    60→  sundowningWindow: string;
+    61→  avatarColor: string;
+    62→  eraStart: number;
+    63→  eraEnd: number;
+    64→  milestoneCount: number;
+    65→  sessionCount: number;
+    66→  latestMmse: number | null;
+    67→}
+    68→
+    69→interface PatientsResponse {
+    70→  patients: PatientSummary[];
+    71→}
+    72→
+    73→// ─── Helpers ─────────────────────────────────────────────────────────────────
+    74→function initialsOf(name: string): string {
+    75→  const parts = name.replace(/\b(Col\.|Dr\.|Mr\.|Mrs\.|Ms\.|Prof\.)\b/g, "")
+    76→    .split(/\s+/)
+    77→    .filter(Boolean);
+    78→  if (parts.length === 0) return "?";
+    79→  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    80→  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    81→}
+    82→
+    83→function scrollToId(id: string) {
+    84→  if (typeof document === "undefined") return;
+    85→  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    86→}
+    87→
+    88→// ─── Motion ──────────────────────────────────────────────────────────────────
+    89→function useFadeUp(): { container: Variants; item: Variants } {
+    90→  const reduce = useReducedMotion();
+    91→  if (reduce) {
+    92→    return {
+    93→      container: { hidden: {}, visible: { transition: { staggerChildren: 0 } } },
+    94→      item: { hidden: { opacity: 1 }, visible: { opacity: 1 } },
+    95→    };
+    96→  }
+    97→  return {
+    98→    container: {
+    99→      hidden: {},
+   100→      visible: { transition: { staggerChildren: 0.12, delayChildren: 0.05 } },
+   101→    },
+   102→    item: {
+   103→      hidden: { opacity: 0, y: 24 },
+   104→      visible: {
+   105→        opacity: 1,
+   106→        y: 0,
+   107→        transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] as const },
+   108→      },
+   109→    },
+   110→  };
+   111→}
+   112→
+   113→// ─── Vinyl (CSS-composed) ────────────────────────────────────────────────────
+   114→function VinylDisc({
+   115→  size = 256,
+   116→  spinning = true,
+   117→  label,
+   118→  className,
+   119→}: {
+   120→  size?: number;
+   121→  spinning?: boolean;
+   122→  label?: React.ReactNode;
+   123→  className?: string;
+   124→}) {
+   125→  return (
+   126→    <div
+   127→      className={cn("relative shrink-0 select-none", className)}
+   128→      style={{ width: size, height: size }}
+   129→      aria-hidden="true"
+   130→    >
+   131→      {/* Outer plinth ring */}
+   132→      <div
+   133→        className="absolute inset-0 rounded-full"
+   134→        style={{
+   135→          background:
+   136→            "radial-gradient(circle at 50% 50%, color-mix(in oklch, var(--walnut) 30%, transparent) 0 70%, transparent 71%)",
+   137→        }}
+   138→      />
+   139→      {/* The spinning record */}
+   140→      <div
+   141→        className={cn(
+   142→          "vinyl-record vinyl-spin absolute inset-[6%]",
+   143→          !spinning && "paused"
+   144→        )}
+   145→        style={{ ["--vinyl-duration" as string]: "6s" }}
+   146→      />
+   147→      <div className="vinyl-grooves absolute inset-[6%]" />
+   148→      <div className="vinyl-sheen absolute inset-[6%]" />
+   149→      {/* Center label */}
+   150→      <div
+   151→        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full flex flex-col items-center justify-center text-center"
+   152→        style={{
+   153→          width: size * 0.26,
+   154→          height: size * 0.26,
+   155→          background:
+   156→            "radial-gradient(circle at 50% 40%, color-mix(in oklch, var(--ember) 85%, white 5%), color-mix(in oklch, var(--walnut) 75%, black 10%))",
+   157→          boxShadow:
+   158→            "0 0 0 2px color-mix(in oklch, var(--gold) 50%, transparent), inset 0 0 8px rgba(0,0,0,0.4)",
+   159→          color: "var(--cream)",
+   160→        }}
+   161→      >
+   162→        <Disc3 className="size-3.5 opacity-90" />
+   163→        <span className="font-deva text-[10px] leading-none mt-0.5 deva-glow">
+   164→          {label ?? "स्मरण"}
+   165→        </span>
+   166→      </div>
+   167→    </div>
+   168→  );
+   169→}
+   170→
+   171→// ─── Equalizer bars ──────────────────────────────────────────────────────────
+   172→function Equalizer({ active }: { active: boolean }) {
+   173→  const delays = ["0ms", "180ms", "90ms", "260ms"];
+   174→  return (
+   175→    <div
+   176→      className="flex items-end gap-1 h-6"
+   177→      role="img"
+   178→      aria-label={active ? "Ambient preview playing" : "Ambient preview idle"}
+   179→    >
+   180→      {delays.map((d, i) => (
+   181→        <span
+   182→          key={i}
+   183→          className={cn(
+   184→            "eq-bar w-1 rounded-full",
+   185→            active ? "bg-[var(--ember)]" : "bg-muted-foreground/30"
+   186→          )}
+   187→          style={{
+   188→            height: "100%",
+   189→            transformOrigin: "bottom",
+   190→            animationDelay: d,
+   191→            animationPlayState: active ? "running" : "paused",
+   192→            transform: active ? undefined : "scaleY(0.3)",
+   193→          }}
+   194→        />
+   195→      ))}
+   196→    </div>
+   197→  );
+   198→}
+   199→
+   200→// ─── Brand ───────────────────────────────────────────────────────────────────
+   201→function Brand({ onClick }: { onClick?: () => void }) {
+   202→  return (
+   203→    <button
+   204→      type="button"
+   205→      onClick={onClick}
+   206→      className="group flex items-baseline gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+   207→      aria-label="Smaran — scroll to top"
+   208→    >
+   209→      <span className="font-display text-2xl font-semibold tracking-tight text-foreground">
+   210→        Smaran
+   211→      </span>
+   212→      <span className="font-deva text-xl font-medium text-[var(--ember)] deva-glow">
+   213→        स्मरण
+   214→      </span>
+   215→    </button>
+   216→  );
+   217→}
+   218→
+   219→// ─── Nav ─────────────────────────────────────────────────────────────────────
+   220→function NavBar() {
+   221→  const { enterIntake } = useSmaranStore();
+   222→  const links = [
+   223→    { id: "science", label: "Science" },
+   224→    { id: "interfaces", label: "Interfaces" },
+   225→    { id: "demo", label: "Demo" },
+   226→  ];
+   227→  return (
+   228→    <header className="sticky top-0 z-50">
+   229→      <div className="glass-strong border-b border-border">
+   230→        <nav
+   231→          className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6"
+   232→          aria-label="Primary"
+   233→        >
+   234→          <Brand onClick={() => scrollToId("top")} />
+   235→          <div className="hidden items-center gap-1 md:flex">
+   236→            {links.map((l) => (
+   237→              <a
+   238→                key={l.id}
+   239→                href={`#${l.id}`}
+   240→                onClick={(e) => {
+   241→                  e.preventDefault();
+   242→                  scrollToId(l.id);
+   243→                }}
+   244→                className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:bg-accent/60 min-h-[44px] flex items-center"
+   245→              >
+   246→                {l.label}
+   247→              </a>
+   248→            ))}
+   249→          </div>
+   250→          <div className="flex items-center gap-2">
+   251→            <ThemeToggle />
+   252→            <Button
+   253→              variant="outline"
+   254→              size="default"
+   255→              className="min-h-[44px]"
+   256→              onClick={() => enterIntake()}
+   257→            >
+   258→              <UserPlus className="size-4" />
+   259→              <span className="hidden sm:inline">Register a patient</span>
+   260→              <span className="sm:hidden">Register</span>
+   261→            </Button>
+   262→            <Button
+   263→              size="default"
+   264→              className="min-h-[44px]"
+   265→              onClick={() => scrollToId("demo")}
+   266→            >
+   267→              <Sparkles className="size-4" />
+   268→              <span className="hidden sm:inline">Demo Logins</span>
+   269→              <span className="sm:hidden">Demo</span>
+   270→            </Button>
+   271→          </div>
+   272→        </nav>
+   273→      </div>
+   274→    </header>
+   275→  );
+   276→}
+   277→
+   278→// ─── Science Pillars ─────────────────────────────────────────────────────────
+   279→const PILLARS = [
+   280→  {
+   281→    icon: Brain,
+   282→    title: "Musical memory survives dementia",
+   283→    citation: "Jacobsen et al., 2015",
+   284→    body: "The anterior cingulate cortex and supplementary motor area remain structurally intact deep into late-stage Alzheimer's, preserving the neural substrate for deeply-learned music long after episodic memory fails.",
+   285→  },
+   286→  {
+   287→    icon: Images,
+   288→    title: "Photo + music doubles recall",
+   289→    citation: "Dr. El Haj, 2012",
+   290→    body: "Audio-visual anchoring roughly doubles autobiographical retrieval versus music alone. Pairing a family archival photograph with the era's song re-activs the episode as a single, resilient memory trace.",
+   291→  },
+   292→  {
+   293→    icon: Waves,
+   294→    title: "Iso-Principle deceleration",
+   295→    citation: "Drug-free sundowning control",
+   296→    body: "Match the patient's agitated tempo, then slow toward a 60 BPM resting baseline over roughly eighteen minutes. The autonomic nervous system follows the musical pulse downward without sedation.",
+   297→  },
+   298→];
+   299→
+   300→function SciencePillar({
+   301→  pillar,
+   302→}: {
+   303→  pillar: (typeof PILLARS)[number];
+   304→}) {
+   305→  const Icon = pillar.icon;
+   306→  return (
+   307→    <Card className="glass-panel h-full overflow-hidden border-border/80 transition-all hover:-translate-y-1 hover:shadow-md">
+   308→      <CardHeader className="gap-4">
+   309→        <div
+   310→          className="flex size-12 items-center justify-center rounded-xl"
+   311→          style={{
+   312→            background:
+   313→              "color-mix(in oklch, var(--ember) 18%, transparent)",
+   314→            color: "var(--ember)",
+   315→          }}
+   316→        >
+   317→          <Icon className="size-6" />
+   318→        </div>
+   319→        <CardTitle className="font-display text-xl font-semibold leading-snug">
+   320→          {pillar.title}
+   321→        </CardTitle>
+   322→      </CardHeader>
+   323→      <CardContent className="text-sm leading-relaxed text-muted-foreground">
+   324→        {pillar.body}
+   325→      </CardContent>
+   326→      <CardFooter className="mt-auto pt-2">
+   327→        <Badge variant="outline" className="gap-1.5 border-border/70 text-muted-foreground">
+   328→          <Quote className="size-3 opacity-70" />
+   329→          {pillar.citation}
+   330→        </Badge>
+   331→      </CardFooter>
+   332→    </Card>
+   333→  );
+   334→}
+   335→
+   336→// ─── Interface Showcase ──────────────────────────────────────────────────────
+   337→function InterfaceCard({
+   338→  kind,
+   339→  firstPatientId,
+   340→  onEnter,
+   341→}: {
+   342→  kind: "lounge" | "portal";
+   343→  firstPatientId: string | null;
+   344→  onEnter: (id: string | null) => void;
+   345→}) {
+   346→  const isLounge = kind === "lounge";
+   347→  const Icon = isLounge ? Headphones : Stethoscope;
+   348→  const title = isLounge ? "Patient Lounge" : "Clinical Portal";
+   349→  const tagline = isLounge
+   350→    ? "0% hospital stigma. A warm retro vinyl living-room."
+   351→    : "Objective, auditable.";
+   352→  const bullets = isLounge
+   353→    ? [
+   354→        { icon: Disc3, text: "Spinning turntable, era-filtered synthesis" },
+   355→        { icon: Images, text: "Archival photo stage anchors each song" },
+   356→        { icon: HeartPulse, text: "One-tap mood entry for non-verbal residents" },
+   357→        { icon: Waves, text: "Iso-principle calm-down, drug-free" },
+   358→      ]
+   359→    : [
+   360→        { icon: Users, text: "Patient switcher across the full roster" },
+   361→        { icon: Activity, text: "MMSE trajectory with trend analysis" },
+   362→        { icon: HeartPulse, text: "Vitals simulator (agitation -> baseline -> relaxation)" },
+   363→        { icon: FileText, text: "Monthly, audit-ready PDF summary" },
+   364→      ];
+   365→  const cta = isLounge ? "Enter as Patient" : "Enter as Doctor";
+   366→
+   367→  return (
+   368→    <Card
+   369→      className={cn(
+   370→        "relative h-full overflow-hidden border-border/80",
+   371→        isLounge ? "lounge-scope" : "glass-panel"
+   372→      )}
+   373→    >
+   374→      {/* Decorative corner glow */}
+   375→      <div
+   376→        className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full ambient-blob"
+   377→        style={{
+   378→          background: isLounge
+   379→            ? "color-mix(in oklch, var(--ember) 55%, transparent)"
+   380→            : "color-mix(in oklch, var(--gold) 50%, transparent)",
+   381→        }}
+   382→      />
+   383→      <CardHeader className="gap-3">
+   384→        <div className="flex items-center justify-between gap-3">
+   385→          <div
+   386→            className="flex size-11 items-center justify-center rounded-xl"
+   387→            style={{
+   388→              background: "color-mix(in oklch, var(--ember) 20%, transparent)",
+   389→              color: "var(--ember)",
+   390→            }}
+   391→          >
+   392→            <Icon className="size-5" />
+   393→          </div>
+   394→          {isLounge ? (
+   395→            <VinylDisc size={84} spinning label="गीत" />
+   396→          ) : (
+   397→            <div
+   398→              className="flex size-[84px] flex-col items-center justify-center rounded-xl border border-border/70 text-card-foreground"
+   399→              style={{ background: "var(--card)" }}
+   400→              aria-hidden="true"
+   401→            >
+   402→              <Activity className="size-5 text-[var(--ember)]" />
+   403→              <span className="mt-1 font-mono text-[10px] text-muted-foreground">vitals</span>
+   404→              <span className="font-mono text-xs font-semibold">72 bpm</span>
+   405→            </div>
+   406→          )}
+   407→        </div>
+   408→        <CardTitle className="font-display text-2xl font-semibold">{title}</CardTitle>
+   409→        <CardDescription className="text-sm">{tagline}</CardDescription>
+   410→      </CardHeader>
+   411→      <CardContent>
+   412→        <ul className="flex flex-col gap-2.5">
+   413→          {bullets.map((b, i) => {
+   414→            const BIcon = b.icon;
+   415→            return (
+   416→              <li key={i} className="flex items-start gap-2.5 text-sm">
+   417→                <BIcon className="mt-0.5 size-4 shrink-0 text-[var(--ember)]" />
+   418→                <span className="text-muted-foreground">{b.text}</span>
+   419→              </li>
+   420→            );
+   421→          })}
+   422→        </ul>
+   423→      </CardContent>
+   424→      <CardFooter className="mt-auto">
+   425→        <Button
+   426→          className="min-h-[44px] w-full"
+   427→          variant={isLounge ? "default" : "outline"}
+   428→          onClick={() => onEnter(firstPatientId)}
+   429→        >
+   430→          {cta}
+   431→          <ArrowRight className="size-4" />
+   432→        </Button>
+   433→      </CardFooter>
+   434→    </Card>
+   435→  );
+   436→}
+   437→
+   438→// ─── Patient Demo Card ───────────────────────────────────────────────────────
+   439→function PatientDemoCard({
+   440→  patient,
+   441→  onLounge,
+   442→  onPortal,
+   443→}: {
+   444→  patient: PatientSummary;
+   445→  onLounge: (id: string) => void;
+   446→  onPortal: (id: string) => void;
+   447→}) {
+   448→  return (
+   449→    <Card className="glass-panel h-full border-border/80 transition-all hover:-translate-y-1 hover:shadow-md">
+   450→      <CardHeader className="gap-3">
+   451→        <div className="flex items-center gap-3">
+   452→          <div
+   453→            className="flex size-12 shrink-0 items-center justify-center rounded-full font-semibold text-white shadow-inner"
+   454→            style={{ backgroundColor: patient.avatarColor }}
+   455→            aria-hidden="true"
+   456→          >
+   457→            <span className="text-sm">{initialsOf(patient.name)}</span>
+   458→          </div>
+   459→          <div className="min-w-0 flex-1">
+   460→            <CardTitle className="truncate font-display text-lg font-semibold leading-tight">
+   461→              {patient.name}
+   462→            </CardTitle>
+   463→            <p className="truncate text-xs text-muted-foreground">
+   464→              {patient.hometown} &middot; {patient.culture}
+   465→            </p>
+   466→          </div>
+   467→        </div>
+   468→        <div className="flex flex-wrap gap-1.5 pt-1">
+   469→          <Badge variant="secondary" className="text-[11px]">
+   470→            {patient.diagnosis}
+   471→          </Badge>
+   472→          {patient.latestMmse !== null && (
+   473→            <Badge
+   474→              variant="outline"
+   475→              className="text-[11px] border-border/70"
+   476→            >
+   477→              MMSE {patient.latestMmse}/30
+   478→            </Badge>
+   479→          )}
+   480→        </div>
+   481→      </CardHeader>
+   482→      <CardContent className="text-xs text-muted-foreground">
+   483→        <div className="flex flex-col gap-2">
+   484→          <div className="flex items-center justify-between">
+   485→            <span className="flex items-center gap-1.5">
+   486→              <CalendarClock className="size-3.5 opacity-70" />
+   487→              Reminiscence era
+   488→            </span>
+   489→            <span className="font-mono text-card-foreground">
+   490→              {patient.eraStart}&ndash;{patient.eraEnd}
+   491→            </span>
+   492→          </div>
+   493→          <Separator className="my-0.5" />
+   494→          <div className="flex items-center justify-between">
+   495→            <span className="flex items-center gap-1.5">
+   496→              <Images className="size-3.5 opacity-70" />
+   497→              Milestones
+   498→            </span>
+   499→            <span className="font-mono text-card-foreground">
+   500→              {patient.milestoneCount}
+   501→            </span>
+   502→          </div>
+   503→          <div className="flex items-center justify-between">
+   504→            <span className="flex items-center gap-1.5">
+   505→              <Music className="size-3.5 opacity-70" />
+   506→              Sessions logged
+   507→            </span>
+   508→            <span className="font-mono text-card-foreground">
+   509→              {patient.sessionCount}
+   510→            </span>
+   511→          </div>
+   512→          <div className="flex items-center justify-between">
+   513→            <span className="flex items-center gap-1.5">
+   514→              <Sunset className="size-3.5 opacity-70" />
+   515→              Sundowning
+   516→            </span>
+   517→            <span className="font-mono text-card-foreground">
+   518→              {patient.sundowningWindow}
+   519→            </span>
+   520→          </div>
+   521→        </div>
+   522→      </CardContent>
+   523→      <CardFooter className="mt-auto flex-col gap-2 sm:flex-row">
+   524→        <Button
+   525→          className="min-h-[44px] flex-1"
+   526→          onClick={() => onLounge(patient.id)}
+   527→        >
+   528→          <Headphones className="size-4" />
+   529→          Open Lounge
+   530→        </Button>
+   531→        <Button
+   532→          className="min-h-[44px] flex-1"
+   533→          variant="outline"
+   534→          onClick={() => onPortal(patient.id)}
+   535→        >
+   536→          <Stethoscope className="size-4" />
+   537→          Open Portal
+   538→        </Button>
+   539→      </CardFooter>
+   540→    </Card>
+   541→  );
+   542→}
+   543→
+   544→// ─── Demo Logins Section ─────────────────────────────────────────────────────
+   545→function DemoLoginsSection() {
+   546→  const { enterAsPatient, enterAsDoctor } = useSmaranStore();
+   547→
+   548→  const { data, isLoading, isError, error } = useQuery<PatientsResponse>({
+   549→    queryKey: ["patients", "landing"],
+   550→    queryFn: async () => {
+   551→      const res = await fetch("/api/patients", { cache: "no-store" });
+   552→      if (!res.ok) throw new Error(`Failed to load patients (${res.status})`);
+   553→      return (await res.json()) as PatientsResponse;
+   554→    },
+   555→  });
+   556→
+   557→  const patients = data?.patients ?? [];
+   558→
+   559→  return (
+   560→    <section
+   561→      id="demo"
+   562→      className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20"
+   563→      aria-labelledby="demo-heading"
+   564→    >
+   565→      <div className="mx-auto max-w-6xl">
+   566→        <div className="mx-auto max-w-2xl text-center">
+   567→          <Badge variant="outline" className="mb-3 gap-1.5 border-border/70 text-muted-foreground">
+   568→            <Sparkles className="size-3" />
+   569→            Evaluator access
+   570→          </Badge>
+   571→          <h2
+   572→            id="demo-heading"
+   573→            className="font-display text-3xl font-semibold tracking-tight sm:text-4xl"
+   574→          >
+   575→            1-click demo logins
+   576→          </h2>
+   577→          <p className="mt-3 text-sm text-muted-foreground sm:text-base">
+   578→            Each patient opens directly into their Lounge (resident view) or
+   579→            Clinical Portal (physician view). No credentials, no setup.
+   580→          </p>
+   581→        </div>
+   582→
+   583→        <div
+   584→          className="mt-10 max-h-96 overflow-y-auto scroll-warm pr-1 sm:pr-2"
+   585→          role="region"
+   586→          aria-label="Patient roster"
+   587→        >
+   588→          {isLoading ? (
+   589→            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+   590→              {Array.from({ length: 3 }).map((_, i) => (
+   591→                <Skeleton key={i} className="h-72 w-full rounded-xl" />
+   592→              ))}
+   593→            </div>
+   594→          ) : isError ? (
+   595→            <Card className="glass-panel border-destructive/30">
+   596→              <CardContent className="py-10 text-center text-sm text-destructive">
+   597→                Could not load patients:{" "}
+   598→                {error instanceof Error ? error.message : "unknown error"}.
+   599→                Ensure the database is seeded.
+   600→              </CardContent>
+   601→            </Card>
+   602→          ) : patients.length === 0 ? (
+   603→            <Card className="glass-panel">
+   604→              <CardContent className="py-12 text-center text-sm text-muted-foreground">
+   605→                <Users className="mx-auto mb-3 size-8 opacity-40" />
+   606→                No patients found on this deployment yet. Seed the database to
+   607→                populate the demo roster.
+   608→              </CardContent>
+   609→            </Card>
+   610→          ) : (
+   611→            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+   612→              {patients.map((p) => (
+   613→                <PatientDemoCard
+   614→                  key={p.id}
+   615→                  patient={p}
+   616→                  onLounge={enterAsPatient}
+   617→                  onPortal={enterAsDoctor}
+   618→                />
+   619→              ))}
+   620→            </div>
+   621→          )}
+   622→        </div>
+   623→      </div>
+   624→    </section>
+   625→  );
+   626→}
+   627→
+   628→// ─── Hero ────────────────────────────────────────────────────────────────────
+   629→function Hero({
+   630→  firstPatientId,
+   631→  hasLoaded,
+   632→}: {
+   633→  firstPatientId: string | null;
+   634→  hasLoaded: boolean;
+   635→}) {
+   636→  const { enterAsPatient, enterAsDoctor } = useSmaranStore();
+   637→  const [previewPlaying, setPreviewPlaying] = React.useState(false);
+   638→  const audioCtxRef = React.useRef<AudioContext | null>(null);
+   639→  const stopTimerRef = React.useRef<number | null>(null);
+   640→  const oscRefs = React.useRef<OscillatorNode[]>([]);
+   641→
+   642→  const cleanupAudio = React.useCallback(() => {
+   643→    if (stopTimerRef.current !== null) {
+   644→      window.clearTimeout(stopTimerRef.current);
+   645→      stopTimerRef.current = null;
+   646→    }
+   647→    oscRefs.current.forEach((o) => {
+   648→      try { o.stop(); } catch { /* already stopped */ }
+   649→    });
+   650→    oscRefs.current = [];
+   651→    if (audioCtxRef.current) {
+   652→      try { audioCtxRef.current.close(); } catch { /* ignore */ }
+   653→      audioCtxRef.current = null;
+   654→    }
+   655→    setPreviewPlaying(false);
+   656→  }, []);
+   657→
+   658→  React.useEffect(() => () => cleanupAudio(), [cleanupAudio]);
+   659→
+   660→  const handleEnterLounge = () => {
+   661→    if (!firstPatientId) {
+   662→      toast.error("Add a patient first.");
+   663→      return;
+   664→    }
+   665→    enterAsPatient(firstPatientId);
+   666→  };
+   667→
+   668→  const handleEnterPortal = () => {
+   669→    if (!firstPatientId) {
+   670→      toast.error("Add a patient first.");
+   671→      return;
+   672→    }
+   673→    enterAsDoctor(firstPatientId);
+   674→  };
+   675→
+   676→  const playPreview = async () => {
+   677→    if (previewPlaying) return;
+   678→    try {
+   679→      const Ctor =
+   680→        window.AudioContext ||
+   681→        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+   682→          .webkitAudioContext;
+   683→      if (!Ctor) {
+   684→        toast.error("Audio needs a click — try again.");
+   685→        return;
+   686→      }
+   687→      const ctx = new Ctor();
+   688→      audioCtxRef.current = ctx;
+   689→      if (ctx.state === "suspended") {
+   690→        await ctx.resume();
+   691→      }
+   692→
+   693→      // Master gain with gentle fade in
+   694→      const master = ctx.createGain();
+   695→      master.gain.setValueAtTime(0.0001, ctx.currentTime);
+   696→      master.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 0.6);
+   697→      master.connect(ctx.destination);
+   698→
+   699→      // Lowpass biquad at 600 Hz
+   700→      const lp = ctx.createBiquadFilter();
+   701→      lp.type = "lowpass";
+   702→      lp.frequency.value = 600;
+   703→      lp.Q.value = 0.7;
+   704→      lp.connect(master);
+   705→
+   706→      // Two detuned sine oscillators at ~220 Hz (drone)
+   707→      const o1 = ctx.createOscillator();
+   708→      o1.type = "sine";
+   709→      o1.frequency.value = 220;
+   710→      const o2 = ctx.createOscillator();
+   711→      o2.type = "sine";
+   712→      o2.frequency.value = 220 * 1.006; // slight detune -> gentle beating
+   713→      o1.connect(lp);
+   714→      o2.connect(lp);
+   715→      o1.start();
+   716→      o2.start();
+   717→      oscRefs.current = [o1, o2];
+   718→
+   719→      // Scheduled bell tick at 60 BPM (every 1s) for ~12s
+   720→      const tickCount = 12;
+   721→      const startAt = ctx.currentTime + 0.15;
+   722→      const bellFreq = 880;
+   723→      for (let i = 0; i < tickCount; i++) {
+   724→        const t = startAt + i * 1.0;
+   725→        const bell = ctx.createOscillator();
+   726→        bell.type = "sine";
+   727→        bell.frequency.value = bellFreq;
+   728→        const bg = ctx.createGain();
+   729→        bg.gain.setValueAtTime(0.0001, t);
+   730→        bg.gain.linearRampToValueAtTime(0.12, t + 0.005);
+   731→        bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+   732→        bell.connect(bg);
+   733→        bg.connect(master);
+   734→        bell.start(t);
+   735→        bell.stop(t + 1.0);
+   736→      }
+   737→
+   738→      // Auto-stop after 12 seconds
+   739→      const stopAt = startAt + tickCount;
+   740→      master.gain.setValueAtTime(0.18, stopAt - 0.4);
+   741→      master.gain.linearRampToValueAtTime(0.0001, stopAt);
+   742→
+   743→      setPreviewPlaying(true);
+   744→      const ms = Math.max(200, (stopAt - ctx.currentTime) * 1000 + 150);
+   745→      stopTimerRef.current = window.setTimeout(cleanupAudio, ms);
+   746→    } catch (err) {
+   747→      console.error("Audio preview failed", err);
+   748→      cleanupAudio();
+   749→      toast.error("Audio needs a click — try again.");
+   750→    }
+   751→  };
+   752→
+   753→  const stopPreview = () => cleanupAudio();
+   754→
+   755→  return (
+   756→    <section
+   757→      id="top"
+   758→      className="relative scroll-mt-24 overflow-hidden px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pt-20"
+   759→      aria-labelledby="hero-heading"
+   760→    >
+   761→      {/* Ambient warm blobs */}
+   762→      <div
+   763→        className="pointer-events-none absolute inset-0 ember-glow"
+   764→        aria-hidden="true"
+   765→      />
+   766→      <div
+   767→        className="ambient-blob pointer-events-none absolute -left-24 top-10 size-72"
+   768→        style={{ background: "color-mix(in oklch, var(--gold) 60%, transparent)" }}
+   769→        aria-hidden="true"
+   770→      />
+   771→      <div
+   772→        className="ambient-blob pointer-events-none absolute -right-20 bottom-0 size-80"
+   773→        style={{ background: "color-mix(in oklch, var(--ember) 50%, transparent)" }}
+   774→        aria-hidden="true"
+   775→      />
+   776→
+   777→      <div className="relative mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+   778→        {/* Copy column */}
+   779→        <motion.div
+   780→          initial={{ opacity: 0, y: 24 }}
+   781→          animate={{ opacity: 1, y: 0 }}
+   782→          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+   783→          className="flex flex-col items-start gap-6"
+   784→        >
+   785→          <Badge
+   786→            variant="outline"
+   787→            className="gap-1.5 border-border/70 text-muted-foreground"
+   788→          >
+   789→            <Radio className="size-3 text-[var(--ember)]" />
+   790→            Non-pharmacological reminiscence therapy
+   791→          </Badge>
+   792→
+   793→          <h1
+   794→            id="hero-heading"
+   795→            className="font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl"
+   796→          >
+   797→            The last channel to a fading mind.
+   798→          </h1>
+   799→
+   800→          <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+   801→            Smaran is a non-pharmacological reminiscence therapy platform for
+   802→            dementia and Alzheimer&apos;s care: music that survives dementia,
+   803→            anchored with family photos, decelerating evening agitation
+   804→            drug-free.
+   805→          </p>
+   806→
+   807→          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+   808→            <Button
+   809→              size="lg"
+   810→              className="min-h-[44px] text-base"
+   811→              onClick={handleEnterLounge}
+   812→              aria-label="Enter the patient lounge"
+   813→            >
+   814→              <Headphones className="size-4" />
+   815→              Enter Patient Lounge
+   816→            </Button>
+   817→            <Button
+   818→              size="lg"
+   819→              variant="outline"
+   820→              className="min-h-[44px] text-base"
+   821→              onClick={handleEnterPortal}
+   822→              aria-label="Enter the clinical portal"
+   823→            >
+   824→              <Stethoscope className="size-4" />
+   825→              Enter Clinical Portal
+   826→            </Button>
+   827→          </div>
+   828→
+   829→          {!hasLoaded ? null : firstPatientId ? (
+   830→            <p className="text-xs text-muted-foreground">
+   831→              Opens the first seeded patient&apos;s record. Switch patients
+   832→              from the Demo Logins below.
+   833→            </p>
+   834→          ) : (
+   835→            <p className="text-xs text-muted-foreground">
+   836→              No patients on this deployment yet &mdash; seed the database to
+   837→              enable 1-click entry.
+   838→            </p>
+   839→          )}
+   840→        </motion.div>
+   841→
+   842→        {/* Vinyl preview column */}
+   843→        <motion.div
+   844→          initial={{ opacity: 0, scale: 0.94 }}
+   845→          animate={{ opacity: 1, scale: 1 }}
+   846→          transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
+   847→          className="relative mx-auto w-full max-w-sm"
+   848→        >
+   849→          <div className="glass-panel film-grain relative flex flex-col items-center gap-6 rounded-2xl p-6 sm:p-8">
+   850→            <div className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-background/60 px-2.5 py-1 backdrop-blur">
+   851→              <span className="live-pulse inline-block size-2 rounded-full bg-[var(--ember)]" />
+   852→              <span className="text-[11px] font-medium text-muted-foreground">
+   853→                live vinyl synthesis
+   854→              </span>
+   855→            </div>
+   856→
+   857→            <div className="float-slow">
+   858→              <VinylDisc size={236} spinning label="स्मरण" />
+   859→            </div>
+   860→
+   861→            <div className="flex w-full flex-col items-center gap-4">
+   862→              <div className="flex items-center gap-3">
+   863→                <Equalizer active={previewPlaying} />
+   864→                <span className="font-mono text-xs text-muted-foreground">
+   865→                  {previewPlaying ? "60 BPM \u00b7 ambient" : "idle"}
+   866→                </span>
+   867→              </div>
+   868→
+   869→              {previewPlaying ? (
+   870→                <Button
+   871→                  variant="outline"
+   872→                  className="min-h-[44px] w-full"
+   873→                  onClick={stopPreview}
+   874→                >
+   875→                  <Pause className="size-4" />
+   876→                  Stop preview
+   877→                </Button>
+   878→              ) : (
+   879→                <Button
+   880→                  className="min-h-[44px] w-full"
+   881→                  onClick={playPreview}
+   882→                >
+   883→                  <Play className="size-4" />
+   884→                  Play 60 BPM ambient preview
+   885→                </Button>
+   886→              )}
+   887→
+   888→              <p className="flex items-center gap-1.5 text-center text-[11px] text-muted-foreground">
+   889→                <Volume2 className="size-3 opacity-70" />
+   890→                Two detuned 220 Hz sines through a 600 Hz lowpass, with a
+   891→                scheduled bell tick at 60 BPM for ~12 seconds.
+   892→              </p>
+   893→            </div>
+   894→          </div>
+   895→        </motion.div>
+   896→      </div>
+   897→    </section>
+   898→  );
+   899→}
+   900→
+   901→// ─── Footer ──────────────────────────────────────────────────────────────────
+   902→function Footer() {
+   903→  return (
+   904→    <footer className="mt-auto border-t border-border bg-card/60">
+   905→      <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+   906→        <div className="grid gap-8 md:grid-cols-[1.4fr_1fr_1fr]">
+   907→          {/* Brand + disclaimer */}
+   908→          <div className="flex flex-col gap-3">
+   909→            <div className="flex items-baseline gap-2">
+   910→              <span className="font-display text-xl font-semibold">Smaran</span>
+   911→              <span className="font-deva text-base font-medium text-[var(--ember)] deva-glow">
+   912→                स्मरण
+   913→              </span>
+   914→            </div>
+   915→            <p className="text-xs leading-relaxed text-muted-foreground">
+   916→              Smaran is an assistive, non-pharmacological supportive platform
+   917→              designed for autobiographical music reminiscence and caregiver
+   918→              support. It is{" "}
+   919→              <span className="font-semibold text-foreground">
+   920→                not
+   921→              </span>{" "}
+   922→              a clinical diagnostic system or medical treatment.
+   923→            </p>
+   924→          </div>
+   925→
+   926→          {/* Privacy */}
+   927→          <div className="flex flex-col gap-2">
+   928→            <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+   929→              <ShieldCheck className="size-4 text-[var(--ember)]" />
+   930→              Privacy by design
+   931→            </h3>
+   932→            <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+   933→              <Lock className="mt-0.5 size-3 shrink-0 opacity-70" />
+   934→              Patient data stays on this deployment server. No third-party
+   935→              cloud.
+   936→            </p>
+   937→          </div>
+   938→
+   939→          {/* Consent + copyright */}
+   940→          <div className="flex flex-col gap-2">
+   941→            <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+   942→              <ClipboardList className="size-4 text-[var(--ember)]" />
+   943→              Consent model
+   944→            </h3>
+   945→            <p className="text-xs leading-relaxed text-muted-foreground">
+   946→              Caregiver-proxy consent model.
+   947→            </p>
+   948→          </div>
+   949→        </div>
+   950→
+   951→        <Separator className="my-6" />
+   952→
+   953→        <div className="flex flex-col items-center justify-between gap-2 text-xs text-muted-foreground sm:flex-row">
+   954→          <p>&copy; {new Date().getFullYear()} Smaran. All rights reserved.</p>
+   955→          <p className="flex items-center gap-1.5">
+   956→            <Music className="size-3 opacity-70" />
+   957→            For evaluators &mdash; seeded demo deployment.
+   958→          </p>
+   959→        </div>
+   960→      </div>
+   961→    </footer>
+   962→  );
+   963→}
+   964→
+   965→// ─── Main LandingView ────────────────────────────────────────────────────────
+   966→export function LandingView() {
+   967→  const { enterAsPatient, enterAsDoctor } = useSmaranStore();
+   968→  const { container, item } = useFadeUp();
+   969→
+   970→  // Lightweight roster fetch so the hero CTAs can resolve the first patient id.
+   971→  const { data, isLoading } = useQuery<PatientsResponse>({
+   972→    queryKey: ["patients", "landing-hero"],
+   973→    queryFn: async () => {
+   974→      const res = await fetch("/api/patients", { cache: "no-store" });
+   975→      if (!res.ok) throw new Error(`Failed to load patients (${res.status})`);
+   976→      return (await res.json()) as PatientsResponse;
+   977→    },
+   978→  });
+   979→
+   980→  const firstPatientId = data?.patients?.[0]?.id ?? null;
+   981→
+   982→  return (
+   983→    <div className="min-h-screen flex flex-col bg-background text-foreground">
+   984→      {/* Local Sonner toaster so toasts render within the landing scope */}
+   985→      <SonnerToaster position="top-center" richColors closeButton />
+   986→
+   987→      <a
+   988→        href="#top"
+   989→        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:shadow-md"
+   990→      >
+   991→        Skip to content
+   992→      </a>
+   993→
+   994→      <NavBar />
+   995→
+   996→      <main className="flex-1">
+   997→        <Hero firstPatientId={firstPatientId} hasLoaded={!isLoading} />
+   998→
+   999→        {/* Science */}
+  1000→        <section
+  1001→          id="science"
+  1002→          className="scroll-mt-24 border-y border-border/60 bg-card/30 px-4 py-16 sm:px-6 sm:py-20"
+  1003→          aria-labelledby="science-heading"
+  1004→        >
+  1005→          <div className="mx-auto max-w-6xl">
+  1006→            <motion.div
+  1007→              variants={container}
+  1008→              initial="hidden"
+  1009→              whileInView="visible"
+  1010→              viewport={{ once: true, amount: 0.2 }}
+  1011→              className="flex flex-col items-center gap-3 text-center"
+  1012→            >
+  1013→              <motion.div variants={item}>
+  1014→                <Badge
+  1015→                  variant="outline"
+  1016→                  className="gap-1.5 border-border/70 text-muted-foreground"
+  1017→                >
+  1018→                  <Brain className="size-3" />
+  1019→                  Evidence base
+  1020→                </Badge>
+  1021→              </motion.div>
+  1022→              <motion.h2
+  1023→                id="science-heading"
+  1024→                variants={item}
+  1025→                className="font-display text-3xl font-semibold tracking-tight sm:text-4xl"
+  1026→              >
+  1027→                Three pillars of drug-free recall
+  1028→              </motion.h2>
+  1029→              <motion.p
+  1030→                variants={item}
+  1031→                className="max-w-2xl text-sm text-muted-foreground sm:text-base"
+  1032→              >
+  1033→                Smaran is grounded in three converging threads of
+  1034→                music-neuroscience and reminiscence-therapy research.
+  1035→              </motion.p>
+  1036→            </motion.div>
+  1037→
+  1038→            <motion.div
+  1039→              variants={container}
+  1040→              initial="hidden"
+  1041→              whileInView="visible"
+  1042→              viewport={{ once: true, amount: 0.15 }}
+  1043→              className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3"
+  1044→            >
+  1045→              {PILLARS.map((p) => (
+  1046→                <motion.div key={p.title} variants={item} className="h-full">
+  1047→                  <SciencePillar pillar={p} />
+  1048→                </motion.div>
+  1049→              ))}
+  1050→            </motion.div>
+  1051→          </div>
+  1052→        </section>
+  1053→
+  1054→        {/* Interfaces */}
+  1055→        <section
+  1056→          id="interfaces"
+  1057→          className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20"
+  1058→          aria-labelledby="interfaces-heading"
+  1059→        >
+  1060→          <div className="mx-auto max-w-6xl">
+  1061→            <motion.div
+  1062→              variants={container}
+  1063→              initial="hidden"
+  1064→              whileInView="visible"
+  1065→              viewport={{ once: true, amount: 0.2 }}
+  1066→              className="flex flex-col items-center gap-3 text-center"
+  1067→            >
+  1068→              <motion.div variants={item}>
+  1069→                <Badge
+  1070→                  variant="outline"
+  1071→                  className="gap-1.5 border-border/70 text-muted-foreground"
+  1072→                >
+  1073→                  <Disc3 className="size-3" />
+  1074→                  Dual interface
+  1075→                </Badge>
+  1076→              </motion.div>
+  1077→              <motion.h2
+  1078→                id="interfaces-heading"
+  1079→                variants={item}
+  1080→                className="font-display text-3xl font-semibold tracking-tight sm:text-4xl"
+  1081→              >
+  1082→                Two faces, one record
+  1083→              </motion.h2>
+  1084→              <motion.p
+  1085→                variants={item}
+  1086→                className="max-w-2xl text-sm text-muted-foreground sm:text-base"
+  1087→              >
+  1088→                The resident experiences warmth; the physician sees objective,
+  1089→                auditable telemetry &mdash; both reading the same underlying
+  1090→                memory-care record.
+  1091→              </motion.p>
+  1092→            </motion.div>
+  1093→
+  1094→            <motion.div
+  1095→              variants={container}
+  1096→              initial="hidden"
+  1097→              whileInView="visible"
+  1098→              viewport={{ once: true, amount: 0.15 }}
+  1099→              className="mt-12 grid grid-cols-1 gap-5 lg:grid-cols-2"
+  1100→            >
+  1101→              <motion.div variants={item} className="h-full">
+  1102→                <InterfaceCard
+  1103→                  kind="lounge"
+  1104→                  firstPatientId={firstPatientId}
+  1105→                  onEnter={(id) => {
+  1106→                    if (!id) {
+  1107→                      toast.error("Add a patient first.");
+  1108→                      return;
+  1109→                    }
+  1110→                    enterAsPatient(id);
+  1111→                  }}
+  1112→                />
+  1113→              </motion.div>
+  1114→              <motion.div variants={item} className="h-full">
+  1115→                <InterfaceCard
+  1116→                  kind="portal"
+  1117→                  firstPatientId={firstPatientId}
+  1118→                  onEnter={(id) => {
+  1119→                    if (!id) {
+  1120→                      toast.error("Add a patient first.");
+  1121→                      return;
+  1122→                    }
+  1123→                    enterAsDoctor(id);
+  1124→                  }}
+  1125→                />
+  1126→              </motion.div>
+  1127→            </motion.div>
+  1128→          </div>
+  1129→        </section>
+  1130→
+  1131→        {/* Demo logins */}
+  1132→        <DemoLoginsSection />
+  1133→      </main>
+  1134→
+  1135→      <Footer />
+  1136→    </div>
+  1137→  );
+  1138→}
+  1139→

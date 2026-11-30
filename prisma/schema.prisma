@@ -1,0 +1,158 @@
+// Smaran — Explainable Clinical Memory-Care Platform
+// Privacy-by-design: all data stays on the deployment server (SQLite, file-based).
+// No third-party cloud. Caregiver-proxy consent model.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Patient Master Record ────────────────────────────────────────────────
+model Patient {
+  id              String   @id @default(cuid())
+  name            String
+  birthYear       Int
+  hometown        String
+  culture         String   // e.g. "Marathi", "Bengali", "Hindustani"
+  diagnosis       String   // e.g. "Moderate Alzheimer's"
+  primaryLanguage String
+  sundowningWindow String  // e.g. "16:30-19:00"
+  avatarColor     String   @default("#b08968") // warm tone for avatar fallback
+
+  // Clinical context (extracted from medical report by AI, or entered manually)
+  onsetYear       Int?     // year symptoms / disease first observed
+  severity        String?  // Mild | Moderate | Severe
+  stage           String?  // Early | Middle | Late (or descriptive)
+  comorbidities   String?  // free text
+  medications     String?  // free text
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  milestones      Milestone[]
+  mmseRecords     MmseRecord[]
+  physicianNotes  PhysicianNote[]
+  sessionEvents   SessionEvent[]
+  vitalsSnapshots VitalsSnapshot[]
+  preferences     PatientPreference[]
+}
+
+// ─── Song preferences captured at intake (caregiver-selected loved songs) ──
+model PatientPreference {
+  id         String   @id @default(cuid())
+  patientId  String
+  trackId    String
+  note       String?  // free-text e.g. "their wedding song"
+  createdAt  DateTime @default(now())
+
+  patient    Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, trackId])
+}
+
+// ─── Autobiographical Memory Milestone ────────────────────────────────────
+model Milestone {
+  id                 String   @id @default(cuid())
+  patientId          String
+  year               Int
+  title              String
+  memoryDescription  String
+  songTitle          String?
+  songArtist         String?
+  songYear           Int?
+  createdAt          DateTime @default(now())
+
+  patient            Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  photos             Photo[]
+}
+
+model Photo {
+  id         String   @id @default(cuid())
+  milestoneId String
+  url        String   // /archival/xxx.jpg or data: or remote
+  caption    String
+  year       Int
+  isArchival Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  milestone  Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+}
+
+// ─── Audio Track Library (metadata only — audio is procedurally synthesized) ──
+model Track {
+  id             String   @id @default(cuid())
+  title          String
+  artist         String
+  year           Int
+  tempo          Int      // BPM
+  category       String   // Classical | Devotional | Retro Romance | Folk | Bhajan
+  baseFrequency  Float    // Hz, root drone
+  moodTag        String   // serene | joyful | evening-calm | devotional | nostalgic
+  raga           String?  // e.g. "Yaman", "Bhupali"
+  durationSec    Int      @default(1080)
+  previewUrl     String?  // resolved 30s legal preview (iTunes Search API), cached
+  createdAt      DateTime @default(now())
+
+  sessionEvents  SessionEvent[]
+  preferences    PatientPreference[]
+}
+
+// ─── Clinical Telemetry ───────────────────────────────────────────────────
+model MmseRecord {
+  id         String   @id @default(cuid())
+  patientId  String
+  date       DateTime
+  score      Int      // /30
+  note       String?
+  createdAt  DateTime @default(now())
+
+  patient    Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model PhysicianNote {
+  id         String   @id @default(cuid())
+  patientId  String
+  date       DateTime
+  author     String
+  content    String
+  source     String   @default("manual") // manual | ai-assist
+  createdAt  DateTime @default(now())
+
+  patient    Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+// ─── Implicit-Feedback Adaptive Ranking (Contextual Bandit Heuristics) ────
+// skip = -1, replay/complete = +2, photo-zoom/dwell = +3
+model SessionEvent {
+  id         String   @id @default(cuid())
+  patientId  String
+  trackId    String
+  action     String   // skip | replay | complete | zoom | dwell
+  weight     Int      // signed score delta
+  durationSec Int     @default(0)
+  createdAt  DateTime @default(now())
+
+  patient    Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  track      Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+}
+
+// ─── Vitals Telemetry (Simulated Synthetic, geriatric baselines) ──────────
+// Phase-2 roadmap: BLE wearable integration (Apple Watch / Empatica).
+model VitalsSnapshot {
+  id           String   @id @default(cuid())
+  patientId    String
+  timestamp    DateTime
+  heartRate    Int      // BPM
+  spo2         Int      // %
+  stressIndex  Int      // 0-100 autonomic arousal proxy
+  state        String   // agitation | baseline | deep-relaxation
+  note         String?
+  createdAt    DateTime @default(now())
+
+  patient      Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}

@@ -1,0 +1,880 @@
+     1→"use client";
+     2→
+     3→/* ═══════════════════════════════════════════════════════════════════════════
+     4→   Smaran — Landing (Jade & Antique Gold)
+     5→   Editorial, premium, designer-made. NOT an AI template.
+     6→   Task e4. Overwrites src/components/views/landing/landing-view.tsx
+     7→   ═══════════════════════════════════════════════════════════════════════════ */
+     8→
+     9→import * as React from "react";
+    10→import { useQuery } from "@tanstack/react-query";
+    11→import { motion, useReducedMotion, type Variants } from "framer-motion";
+    12→import { useTheme } from "next-themes";
+    13→import {
+    14→  ArrowRight,
+    15→  ArrowUpRight,
+    16→  Brain,
+    17→  Disc3,
+    18→  Images,
+    19→  Moon,
+    20→  Stethoscope,
+    21→  Sun,
+    22→  Users,
+    23→  Waves,
+    24→} from "lucide-react";
+    25→
+    26→import { cn } from "@/lib/utils";
+    27→import { useSmaranStore } from "@/lib/store/smaran-store";
+    28→import { Badge } from "@/components/ui/badge";
+    29→import { Button } from "@/components/ui/button";
+    30→import { Skeleton } from "@/components/ui/skeleton";
+    31→
+    32→// ─── Types ──────────────────────────────────────────────────────────────────
+    33→interface PatientSummary {
+    34→  id: string;
+    35→  name: string;
+    36→  birthYear: number;
+    37→  hometown: string;
+    38→  culture: string;
+    39→  diagnosis: string;
+    40→  primaryLanguage: string;
+    41→  sundowningWindow: string;
+    42→  avatarColor: string;
+    43→  eraStart: number;
+    44→  eraEnd: number;
+    45→  milestoneCount: number;
+    46→  sessionCount: number;
+    47→  latestMmse: number | null;
+    48→  severity: string | null;
+    49→  stage: string | null;
+    50→}
+    51→interface PatientsResponse {
+    52→  patients: PatientSummary[];
+    53→}
+    54→
+    55→// ─── Helpers ────────────────────────────────────────────────────────────────
+    56→function initialsOf(name: string): string {
+    57→  const parts = name
+    58→    .replace(/\b(Col\.|Dr\.|Mr\.|Mrs\.|Ms\.|Prof\.)\b/g, "")
+    59→    .split(/\s+/)
+    60→    .filter(Boolean);
+    61→  if (parts.length === 0) return "?";
+    62→  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    63→  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    64→}
+    65→
+    66→/** severity → a muted accent text color (sage / gold / coral), tokens only. */
+    67→function severityClass(sev: string | null): string {
+    68→  if (!sev) return "text-muted-foreground";
+    69→  const s = sev.toLowerCase();
+    70→  if (s.includes("severe")) return "text-chart-4"; // coral
+    71→  if (s.includes("moderate")) return "text-chart-1"; // gold
+    72→  return "text-chart-3"; // sage for mild
+    73→}
+    74→
+    75→// ─── Motion ─────────────────────────────────────────────────────────────────
+    76→function useFadeUp() {
+    77→  const reduced = useReducedMotion();
+    78→  return React.useMemo<{
+    79→    container: Variants;
+    80→    item: Variants;
+    81→  }>(
+    82→    () => ({
+    83→      container: {
+    84→        hidden: {},
+    85→        visible: {
+    86→          transition: { staggerChildren: 0.09, delayChildren: 0.05 },
+    87→        },
+    88→      },
+    89→      item: reduced
+    90→        ? {
+    91→            hidden: { opacity: 0 },
+    92→            visible: { opacity: 1, transition: { duration: 0.3 } },
+    93→          }
+    94→        : {
+    95→            hidden: { opacity: 0, y: 30 },
+    96→            visible: {
+    97→              opacity: 1,
+    98→              y: 0,
+    99→              transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] },
+   100→            },
+   101→          },
+   102→    }),
+   103→    [reduced]
+   104→  );
+   105→}
+   106→
+   107→// ─── Theme toggle (next-themes, direct) ─────────────────────────────────────
+   108→function ThemeToggle() {
+   109→  const { resolvedTheme, setTheme } = useTheme();
+   110→  const [mounted, setMounted] = React.useState(false);
+   111→  React.useEffect(() => setMounted(true), []);
+   112→  const isDark = mounted ? resolvedTheme === "dark" : true;
+   113→
+   114→  return (
+   115→    <button
+   116→      type="button"
+   117→      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+   118→      aria-pressed={isDark}
+   119→      onClick={() => setTheme(isDark ? "light" : "dark")}
+   120→      className="glass inline-flex size-11 items-center justify-center rounded-full text-primary transition-transform duration-300 hover:scale-105 focus-visible:scale-105"
+   121→    >
+   122→      {mounted ? (
+   123→        isDark ? (
+   124→          <Sun className="size-5" aria-hidden />
+   125→        ) : (
+   126→          <Moon className="size-5" aria-hidden />
+   127→        )
+   128→      ) : (
+   129→        <span className="size-5" aria-hidden />
+   130→      )}
+   131→    </button>
+   132→  );
+   133→}
+   134→
+   135→// ─── Signature: the turntable centerpiece ───────────────────────────────────
+   136→function Turntable({ reduced }: { reduced: boolean | null }) {
+   137→  return (
+   138→    <div
+   139→      className={cn(
+   140→        "relative grid place-items-center",
+   141→        reduced ? "" : "float-slow"
+   142→      )}
+   143→      aria-hidden
+   144→    >
+   145→      {/* soft gold halo */}
+   146→      <div
+   147→        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[140%] w-[140%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
+   148→        style={{
+   149→          opacity: 0.8,
+   150→          background:
+   151→            "radial-gradient(circle, color-mix(in oklch, var(--gold) 42%, transparent) 0%, color-mix(in oklch, var(--jade) 20%, transparent) 45%, transparent 72%)",
+   152→        }}
+   153→      />
+   154→      {/* plinth ring */}
+   155→      <div
+   156→        className="pointer-events-none absolute left-1/2 top-1/2 -z-10 -translate-x-1/2 -translate-y-1/2 rounded-full"
+   157→        style={{
+   158→          width: "112%",
+   159→          height: "112%",
+   160→          background:
+   161→            "radial-gradient(circle, color-mix(in oklch, var(--jade-deep) 60%, transparent), transparent 72%)",
+   162→        }}
+   163→      />
+   164→
+   165→      {/* spinning record + overlays + label (all children rotate together) */}
+   166→      <div
+   167→        className={cn(
+   168→          "vinyl-record vinyl-spin relative rounded-full",
+   169→          "size-[230px] sm:size-[290px] lg:size-[360px] xl:size-[400px]"
+   170→        )}
+   171→        style={{ "--vinyl-duration": "5s" } as React.CSSProperties}
+   172→      >
+   173→        <div className="vinyl-grooves absolute inset-0 rounded-full" />
+   174→        <div className="vinyl-sheen absolute inset-0 rounded-full" />
+   175→
+   176→        {/* center gold label */}
+   177→        <div className="vinyl-label absolute left-1/2 top-1/2 grid size-[33%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full">
+   178→          <div className="flex flex-col items-center gap-1 text-primary-foreground">
+   179→            <Disc3 className="size-5 opacity-85" />
+   180→            <span className="font-deva text-[0.7rem] tracking-wide deva-glow">
+   181→              स्मरण
+   182→            </span>
+   183→          </div>
+   184→        </div>
+   185→
+   186→        {/* spindle */}
+   187→        <div className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_8px_var(--gold)]" />
+   188→      </div>
+   189→
+   190→      {/* tonearm — dropped onto the record */}
+   191→      <div className="tonearm dropped absolute" style={{ top: "5%", right: "3%" }}>
+   192→        {/* pivot base */}
+   193→        <div
+   194→          className="absolute -right-1 -top-1 size-5 rounded-full"
+   195→          style={{
+   196→            background:
+   197→              "radial-gradient(circle at 35% 30%, var(--ivory), var(--gold) 60%, color-mix(in oklch, var(--gold) 50%, black))",
+   198→            boxShadow:
+   199→              "0 0 16px color-mix(in oklch, var(--gold) 55%, transparent), 0 2px 4px rgba(0,0,0,0.4)",
+   200→          }}
+   201→        />
+   202→        {/* shaft — angled down-left toward the playing surface */}
+   203→        <div
+   204→          className="absolute origin-top-right"
+   205→          style={{
+   206→            width: "min(200px, 46%)",
+   207→            height: "3px",
+   208→            transform: "rotate(38deg)",
+   209→            transformOrigin: "top right",
+   210→            background:
+   211→              "linear-gradient(90deg, color-mix(in oklch, var(--gold) 55%, black), var(--gold) 65%, var(--ivory))",
+   212→            borderRadius: "999px",
+   213→            boxShadow: "0 3px 8px rgba(0,0,0,0.5)",
+   214→          }}
+   215→        >
+   216→          {/* cartridge head at the far (playing) end */}
+   217→          <div
+   218→            className="absolute -bottom-[5px] left-0 size-2.5 rounded-[2px]"
+   219→            style={{
+   220→              background: "var(--gold-deep)",
+   221→              boxShadow:
+   222→                "0 0 8px color-mix(in oklch, var(--gold) 60%, transparent)",
+   223→            }}
+   224→          />
+   225→        </div>
+   226→      </div>
+   227→    </div>
+   228→  );
+   229→}
+   230→
+   231→// ─── Equalizer (decorative) ─────────────────────────────────────────────────
+   232→function Equalizer({ reduced }: { reduced: boolean | null }) {
+   233→  const bars = [0.85, 0.5, 0.7, 0.4, 0.65, 0.55];
+   234→  return (
+   235→    <div
+   236→      className="flex h-5 items-end gap-1"
+   237→      role="img"
+   238→      aria-label="Audio is live"
+   239→    >
+   240→      {bars.map((h, i) => (
+   241→        <div
+   242→          key={i}
+   243→          className={cn(
+   244→            "w-1 rounded-full",
+   245→            reduced ? "" : "eq-bar"
+   246→          )}
+   247→          style={
+   248→            reduced
+   249→              ? {
+   250→                  height: `${h * 100}%`,
+   251→                  background:
+   252→                    "linear-gradient(180deg, var(--gold), var(--jade))",
+   253→                }
+   254→              : { height: "100%", animationDelay: `${i * 0.13}s` }
+   255→          }
+   256→        />
+   257→      ))}
+   258→    </div>
+   259→  );
+   260→}
+   261→
+   262→// ─── Science column ─────────────────────────────────────────────────────────
+   263→function ScienceColumn({
+   264→  idx,
+   265→  icon,
+   266→  title,
+   267→  body,
+   268→  citation,
+   269→  first,
+   270→}: {
+   271→  idx: string;
+   272→  icon: React.ReactNode;
+   273→  title: string;
+   274→  body: string;
+   275→  citation: string;
+   276→  first?: boolean;
+   277→}) {
+   278→  return (
+   279→    <article
+   280→      className={cn(
+   281→        "relative flex flex-col gap-4 md:px-6 lg:px-8",
+   282→        first ? "" : "pt-10 md:pt-0"
+   283→      )}
+   284→    >
+   285→      {!first && (
+   286→        <div className="grad-line md:hidden absolute inset-x-0 top-0" aria-hidden />
+   287→      )}
+   288→      <div className="flex items-baseline justify-between">
+   289→        <span className="font-display grad-text text-5xl leading-none tracking-tight lg:text-6xl nums">
+   290→          {idx}
+   291→        </span>
+   292→        <span className="text-muted-foreground opacity-60">{icon}</span>
+   293→      </div>
+   294→      <h3 className="font-display text-xl leading-snug tracking-[-0.01em] lg:text-2xl">
+   295→        {title}
+   296→      </h3>
+   297→      <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+   298→      <p className="eyebrow mt-auto pt-2">{citation}</p>
+   299→    </article>
+   300→  );
+   301→}
+   302→
+   303→// ─── Role column ────────────────────────────────────────────────────────────
+   304→function RoleColumn({
+   305→  role,
+   306→  icon,
+   307→  line,
+   308→  body,
+   309→}: {
+   310→  role: string;
+   311→  icon: React.ReactNode;
+   312→  line: string;
+   313→  body: string;
+   314→}) {
+   315→  return (
+   316→    <article className="flex flex-col gap-3 md:px-6 lg:px-8">
+   317→      <div className="flex items-center gap-2 text-primary">
+   318→        <span aria-hidden>{icon}</span>
+   319→        <span className="eyebrow">{role}</span>
+   320→      </div>
+   321→      <p className="font-display text-xl leading-snug tracking-[-0.01em] lg:text-2xl">
+   322→        {line}
+   323→      </p>
+   324→      <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+   325→    </article>
+   326→  );
+   327→}
+   328→
+   329→// ─── Patient card ───────────────────────────────────────────────────────────
+   330→function PatientCard({ p }: { p: PatientSummary }) {
+   331→  const enterAsPatient = useSmaranStore((s) => s.enterAsPatient);
+   332→  const enterAsDoctor = useSmaranStore((s) => s.enterAsDoctor);
+   333→  const era = `${p.eraStart}\u2013${p.eraEnd}`;
+   334→
+   335→  return (
+   336→    <article className="glass glass-hover flex h-full flex-col gap-5 rounded-2xl p-6">
+   337→      <div className="flex items-start gap-4">
+   338→        <div
+   339→          className="grid size-14 shrink-0 place-items-center rounded-full font-display text-lg"
+   340→          style={{
+   341→            background: p.avatarColor,
+   342→            color: "var(--ivory)",
+   343→            boxShadow: `0 0 24px -4px ${p.avatarColor}, inset 0 0 14px rgba(0,0,0,0.32)`,
+   344→          }}
+   345→          aria-hidden
+   346→        >
+   347→          {initialsOf(p.name)}
+   348→        </div>
+   349→        <div className="min-w-0">
+   350→          <h3 className="truncate font-display text-xl leading-tight">
+   351→            {p.name}
+   352→          </h3>
+   353→          <p className="mt-1 truncate text-xs text-muted-foreground">
+   354→            {p.hometown} &middot; {p.culture}
+   355→          </p>
+   356→        </div>
+   357→      </div>
+   358→
+   359→      <p className="text-sm leading-relaxed text-muted-foreground">
+   360→        {p.diagnosis}
+   361→      </p>
+   362→
+   363→      <div className="flex flex-wrap gap-2">
+   364→        <Badge variant="secondary" className="nums">
+   365→          Era {era}
+   366→        </Badge>
+   367→        {p.latestMmse != null && (
+   368→          <Badge variant="outline" className="nums">
+   369→            MMSE {p.latestMmse}/30
+   370→          </Badge>
+   371→        )}
+   372→        {p.severity && (
+   373→          <Badge variant="outline" className={severityClass(p.severity)}>
+   374→            {p.severity}
+   375→          </Badge>
+   376→        )}
+   377→        {p.stage && <Badge variant="outline">{p.stage}</Badge>}
+   378→      </div>
+   379→
+   380→      <div className="mt-auto flex flex-col gap-2 pt-2 sm:flex-row">
+   381→        <Button
+   382→          onClick={() => enterAsPatient(p.id)}
+   383→          className="min-h-[44px] flex-1"
+   384→        >
+   385→          <Disc3 className="size-4" aria-hidden />
+   386→          Open Lounge
+   387→        </Button>
+   388→        <Button
+   389→          variant="outline"
+   390→          onClick={() => enterAsDoctor(p.id)}
+   391→          className="min-h-[44px] flex-1"
+   392→        >
+   393→          Open in app
+   394→          <ArrowUpRight className="size-4" aria-hidden />
+   395→        </Button>
+   396→      </div>
+   397→    </article>
+   398→  );
+   399→}
+   400→
+   401→function PatientSkeletonCard() {
+   402→  return (
+   403→    <div className="glass flex h-full flex-col gap-5 rounded-2xl p-6">
+   404→      <div className="flex items-start gap-4">
+   405→        <Skeleton className="size-14 shrink-0 rounded-full" />
+   406→        <div className="flex-1 space-y-2">
+   407→          <Skeleton className="h-5 w-32" />
+   408→          <Skeleton className="h-3 w-40" />
+   409→        </div>
+   410→      </div>
+   411→      <Skeleton className="h-4 w-full" />
+   412→      <Skeleton className="h-4 w-2/3" />
+   413→      <div className="flex gap-2">
+   414→        <Skeleton className="h-5 w-20" />
+   415→        <Skeleton className="h-5 w-24" />
+   416→      </div>
+   417→      <div className="mt-auto flex gap-2 pt-2">
+   418→        <Skeleton className="h-9 flex-1" />
+   419→        <Skeleton className="h-9 flex-1" />
+   420→      </div>
+   421→    </div>
+   422→  );
+   423→}
+   424→
+   425→// ─── Patients roster (own component so it owns the query) ───────────────────
+   426→function PatientsRoster({ fade }: { fade: ReturnType<typeof useFadeUp> }) {
+   427→  const { data, isLoading, isError } = useQuery<PatientsResponse>({
+   428→    queryKey: ["patients", "landing"],
+   429→    queryFn: async () => {
+   430→      const res = await fetch("/api/patients");
+   431→      if (!res.ok) throw new Error("Failed to load patients");
+   432→      return res.json() as Promise<PatientsResponse>;
+   433→    },
+   434→  });
+   435→
+   436→  if (isLoading) {
+   437→    return (
+   438→      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+   439→        {Array.from({ length: 3 }).map((_, i) => (
+   440→          <PatientSkeletonCard key={i} />
+   441→        ))}
+   442→      </div>
+   443→    );
+   444→  }
+   445→
+   446→  if (isError || !data || data.patients.length === 0) {
+   447→    return (
+   448→      <div className="glass rounded-2xl p-10 text-center">
+   449→        <p className="font-display text-xl">No residents available yet.</p>
+   450→        <p className="mt-2 text-sm text-muted-foreground">
+   451→          Seeded life stories will appear here shortly.
+   452→        </p>
+   453→      </div>
+   454→    );
+   455→  }
+   456→
+   457→  const list = data.patients.slice(0, 3);
+   458→
+   459→  return (
+   460→    <motion.div
+   461→      variants={fade.container}
+   462→      initial="hidden"
+   463→      whileInView="visible"
+   464→      viewport={{ once: true, margin: "-60px" }}
+   465→      className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+   466→    >
+   467→      {list.map((p) => (
+   468→        <motion.div key={p.id} variants={fade.item} className="h-full">
+   469→          <PatientCard p={p} />
+   470→        </motion.div>
+   471→      ))}
+   472→    </motion.div>
+   473→  );
+   474→}
+   475→
+   476→// ─── Main ───────────────────────────────────────────────────────────────────
+   477→export function LandingView() {
+   478→  const reduced = useReducedMotion();
+   479→  const fade = useFadeUp();
+   480→  const enterApp = useSmaranStore((s) => s.enterApp);
+   481→  const enterAsDoctor = useSmaranStore((s) => s.enterAsDoctor);
+   482→
+   483→  return (
+   484→    <div className="relative flex min-h-screen flex-col bg-background text-foreground">
+   485→      <div className="aurora" aria-hidden />
+   486→      <div className="vignette" aria-hidden />
+   487→      <div className="grain-overlay" aria-hidden />
+   488→
+   489→      <div className="relative z-10 flex flex-1 flex-col">
+   490→        {/* ── Header ──────────────────────────────────────────────────────── */}
+   491→        <header className="sticky top-0 z-50">
+   492→          <div className="glass-strong">
+   493→            <nav
+   494→              className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3.5"
+   495→              aria-label="Primary"
+   496→            >
+   497→              <a
+   498→                href="#top"
+   499→                className="flex items-center gap-2.5 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+   500→              >
+   501→                <span className="grad-text font-display text-xl tracking-tight">
+   502→                  Smaran
+   503→                </span>
+   504→                <span
+   505→                  aria-hidden
+   506→                  className="deva-glow font-deva text-base text-muted-foreground"
+   507→                >
+   508→                  स्मरण
+   509→                </span>
+   510→              </a>
+   511→              <div className="flex items-center gap-2.5">
+   512→                <ThemeToggle />
+   513→                <Button
+   514→                  onClick={() => enterApp()}
+   515→                  className="min-h-[44px]"
+   516→                  size="sm"
+   517→                >
+   518→                  Open the app
+   519→                  <ArrowRight className="size-4" aria-hidden />
+   520→                </Button>
+   521→              </div>
+   522→            </nav>
+   523→          </div>
+   524→          <div className="grad-line" aria-hidden />
+   525→        </header>
+   526→
+   527→        <main id="top" className="flex-1">
+   528→          {/* ── Hero ──────────────────────────────────────────────────────── */}
+   529→          <section
+   530→            aria-labelledby="hero-title"
+   531→            className="relative px-6 py-16 sm:py-20 lg:min-h-[90vh] lg:items-center lg:py-24"
+   532→          >
+   533→            <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-12 lg:gap-6">
+   534→              {/* Copy column */}
+   535→              <motion.div
+   536→                variants={fade.container}
+   537→                initial="hidden"
+   538→                animate="visible"
+   539→                className="relative z-20 lg:col-span-7"
+   540→              >
+   541→                <motion.p
+   542→                  variants={fade.item}
+   543→                  className="eyebrow flex items-center gap-2"
+   544→                >
+   545→                  <span
+   546→                    className="inline-block size-1.5 rounded-full bg-primary"
+   547→                    aria-hidden
+   548→                  />
+   549→                  Smaran &middot; स्मरण &middot; Non-pharmacological memory care
+   550→                </motion.p>
+   551→
+   552→                <motion.h1
+   553→                  variants={fade.item}
+   554→                  id="hero-title"
+   555→                  className="mt-6 font-display text-5xl font-light leading-[0.95] tracking-[-0.03em] sm:text-6xl lg:text-7xl xl:text-[5.5rem]"
+   556→                >
+   557→                  <span className="block">Music is the</span>
+   558→                  <span className="grad-text block font-normal italic text-6xl sm:text-7xl lg:text-8xl xl:text-[6.5rem]">
+   559→                    last channel
+   560→                  </span>
+   561→                  <span className="block">to a fading mind.</span>
+   562→                </motion.h1>
+   563→
+   564→                <motion.p
+   565→                  variants={fade.item}
+   566→                  className="mt-7 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg"
+   567→                >
+   568→                  Era-filtered songs from youth, anchored with family
+   569→                  photographs, decelerating evening agitation &mdash; drug-free.
+   570→                  Smaran is reminiscence therapy, designed for the ones we
+   571→                  remember.
+   572→                </motion.p>
+   573→
+   574→                <motion.div
+   575→                  variants={fade.item}
+   576→                  className="mt-9 flex flex-col gap-3 sm:flex-row"
+   577→                >
+   578→                  <Button
+   579→                    onClick={() => enterApp()}
+   580→                    size="lg"
+   581→                    className="min-h-[48px]"
+   582→                  >
+   583→                    Enter as caregiver
+   584→                    <ArrowRight className="size-4" aria-hidden />
+   585→                  </Button>
+   586→                  <Button
+   587→                    onClick={() => enterAsDoctor()}
+   588→                    variant="outline"
+   589→                    size="lg"
+   590→                    className="min-h-[48px]"
+   591→                  >
+   592→                    <Stethoscope className="size-4" aria-hidden />
+   593→                    Enter as doctor
+   594→                  </Button>
+   595→                </motion.div>
+   596→
+   597→                <motion.div
+   598→                  variants={fade.item}
+   599→                  className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-3"
+   600→                >
+   601→                  <span className="flex items-center gap-2">
+   602→                    <span
+   603→                      className="live-pulse inline-block size-2 rounded-full bg-primary"
+   604→                      aria-hidden
+   605→                    />
+   606→                    <span className="eyebrow">Live vinyl synthesis</span>
+   607→                  </span>
+   608→                  <span
+   609→                    className="hidden h-5 w-px bg-border sm:inline-block"
+   610→                    aria-hidden
+   611→                  />
+   612→                  <Equalizer reduced={reduced} />
+   613→                  <span className="text-xs text-muted-foreground nums">
+   614→                    60 BPM resting baseline
+   615→                  </span>
+   616→                </motion.div>
+   617→              </motion.div>
+   618→
+   619→              {/* Turntable column */}
+   620→              <motion.div
+   621→                initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+   622→                animate={{ opacity: 1, scale: 1 }}
+   623→                transition={{ duration: 1, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
+   624→                className="relative z-10 flex justify-center lg:col-span-6 lg:col-start-7 lg:justify-end"
+   625→              >
+   626→                <Turntable reduced={reduced} />
+   627→              </motion.div>
+   628→            </div>
+   629→          </section>
+   630→
+   631→          <div className="grad-line mx-auto max-w-7xl" aria-hidden />
+   632→
+   633→          {/* ── Science ───────────────────────────────────────────────────── */}
+   634→          <section
+   635→            id="science"
+   636→            aria-labelledby="science-title"
+   637→            className="scroll-mt-28 px-6 py-20 lg:py-28"
+   638→          >
+   639→            <div className="mx-auto max-w-6xl">
+   640→              <motion.div
+   641→                variants={fade.container}
+   642→                initial="hidden"
+   643→                whileInView="visible"
+   644→                viewport={{ once: true, margin: "-80px" }}
+   645→              >
+   646→                <motion.div variants={fade.item}>
+   647→                  <p className="eyebrow">The science</p>
+   648→                  <h2
+   649→                    id="science-title"
+   650→                    className="mt-3 max-w-2xl font-display text-3xl leading-[1.05] tracking-[-0.02em] sm:text-4xl lg:text-5xl"
+   651→                  >
+   652→                    Three findings Smaran is built on.
+   653→                  </h2>
+   654→                </motion.div>
+   655→
+   656→                <div className="grad-line my-10" aria-hidden />
+   657→
+   658→                <div className="grid grid-cols-1 gap-y-10 md:grid-cols-[1fr_1px_1fr_1px_1fr] md:gap-y-0">
+   659→                  <motion.div variants={fade.item} className="h-full">
+   660→                    <ScienceColumn
+   661→                      first
+   662→                      idx="01"
+   663→                      icon={<Brain className="size-5" />}
+   664→                      title="Musical memory survives dementia"
+   665→                      body="The medial prefrontal cortex and reward circuitry remain intact deep into the disease, where language and episodic memory have already withdrawn."
+   666→                      citation="Jacobsen et al., 2015"
+   667→                    />
+   668→                  </motion.div>
+   669→                  <div
+   670→                    className="grad-line-v mx-auto hidden h-full md:block"
+   671→                    aria-hidden
+   672→                  />
+   673→                  <motion.div variants={fade.item} className="h-full">
+   674→                    <ScienceColumn
+   675→                      idx="02"
+   676→                      icon={<Images className="size-5" />}
+   677→                      title="Photo + music doubles recall"
+   678→                      body="Autobiographical recall nearly doubles when era-matched photographs accompany the song &mdash; the image anchors the melody to a self."
+   679→                      citation="El Haj et al., 2012"
+   680→                    />
+   681→                  </motion.div>
+   682→                  <div
+   683→                    className="grad-line-v mx-auto hidden h-full md:block"
+   684→                    aria-hidden
+   685→                  />
+   686→                  <motion.div variants={fade.item} className="h-full">
+   687→                    <ScienceColumn
+   688→                      idx="03"
+   689→                      icon={<Waves className="size-5" />}
+   690→                      title="Iso-Principle deceleration"
+   691→                      body="Match the patient&rsquo;s agitation tempo, then ease toward 60 BPM across roughly eighteen minutes &mdash; a drug-free path down from sundowning."
+   692→                      citation="Davis, 1948 &middot; modern music therapy"
+   693→                    />
+   694→                  </motion.div>
+   695→                </div>
+   696→              </motion.div>
+   697→            </div>
+   698→          </section>
+   699→
+   700→          <div className="grad-line mx-auto max-w-7xl" aria-hidden />
+   701→
+   702→          {/* ── Roles ─────────────────────────────────────────────────────── */}
+   703→          <section
+   704→            id="roles"
+   705→            aria-labelledby="roles-title"
+   706→            className="scroll-mt-28 px-6 py-20 lg:py-28"
+   707→          >
+   708→            <div className="mx-auto max-w-6xl">
+   709→              <motion.div
+   710→                variants={fade.container}
+   711→                initial="hidden"
+   712→                whileInView="visible"
+   713→                viewport={{ once: true, margin: "-80px" }}
+   714→              >
+   715→                <motion.div variants={fade.item}>
+   716→                  <p className="eyebrow">One app, three roles</p>
+   717→                  <h2
+   718→                    id="roles-title"
+   719→                    className="mt-3 max-w-2xl font-display text-3xl leading-[1.05] tracking-[-0.02em] sm:text-4xl lg:text-5xl"
+   720→                  >
+   721→                    A single shell, three ways in.
+   722→                  </h2>
+   723→                </motion.div>
+   724→
+   725→                <div className="grad-line my-10" aria-hidden />
+   726→
+   727→                <motion.div
+   728→                  variants={fade.item}
+   729→                  className="glass glass-hover relative overflow-hidden rounded-2xl p-6 sm:p-8 lg:p-10"
+   730→                >
+   731→                  {/* ambient inner glow */}
+   732→                  <div
+   733→                    aria-hidden
+   734→                    className="pointer-events-none absolute -right-24 -top-24 size-64 rounded-full opacity-40 blur-3xl"
+   735→                    style={{
+   736→                      background:
+   737→                        "radial-gradient(circle, color-mix(in oklch, var(--gold) 38%, transparent), transparent 70%)",
+   738→                    }}
+   739→                  />
+   740→                  <div
+   741→                    aria-hidden
+   742→                    className="pointer-events-none absolute -bottom-24 -left-24 size-64 rounded-full opacity-30 blur-3xl"
+   743→                    style={{
+   744→                      background:
+   745→                        "radial-gradient(circle, color-mix(in oklch, var(--jade) 45%, transparent), transparent 70%)",
+   746→                    }}
+   747→                  />
+   748→
+   749→                  <div className="relative grid grid-cols-1 md:grid-cols-3">
+   750→                    <RoleColumn
+   751→                      role="Caregiver"
+   752→                      icon={<Users className="size-4" />}
+   753→                      line="Intake to daily ritual."
+   754→                      body="Capture the life story, choose the era, sit beside them each evening as the music decelerates."
+   755→                    />
+   756→                    <div
+   757→                      className="grad-line my-8 md:hidden"
+   758→                      aria-hidden
+   759→                    />
+   760→                    <div
+   761→                      className="grad-line-v mx-auto hidden h-full md:block"
+   762→                      aria-hidden
+   763→                    />
+   764→                    <RoleColumn
+   765→                      role="Doctor"
+   766→                      icon={<Stethoscope className="size-4" />}
+   767→                      line="Clinical clarity, gently."
+   768→                      body="MMSE trends, vitals timeline, AI-assisted physician notes, and monthly PDF reports &mdash; without the cold chart aesthetic."
+   769→                    />
+   770→                    <div
+   771→                      className="grad-line my-8 md:hidden"
+   772→                      aria-hidden
+   773→                    />
+   774→                    <div
+   775→                      className="grad-line-v mx-auto hidden h-full md:block"
+   776→                      aria-hidden
+   777→                    />
+   778→                    <RoleColumn
+   779→                      role="Patient"
+   780→                      icon={<Disc3 className="size-4" />}
+   781→                      line="A lounge, not a clinic."
+   782→                      body="A cinematic, zero-stigma space where they are the hero of their own story &mdash; not a case file."
+   783→                    />
+   784→                  </div>
+   785→
+   786→                  <div className="relative mt-8 flex flex-col gap-4 sm:mt-10 sm:flex-row sm:items-center sm:justify-between">
+   787→                    <p className="max-w-md text-sm text-muted-foreground">
+   788→                      Same patient, same data &mdash; the surface shifts to
+   789→                      whoever is holding the screen.
+   790→                    </p>
+   791→                    <Button
+   792→                      onClick={() => enterApp()}
+   793→                      size="lg"
+   794→                      className="min-h-[44px] sm:self-end"
+   795→                    >
+   796→                      Open the app
+   797→                      <ArrowRight className="size-4" aria-hidden />
+   798→                    </Button>
+   799→                  </div>
+   800→                </motion.div>
+   801→              </motion.div>
+   802→            </div>
+   803→          </section>
+   804→
+   805→          <div className="grad-line mx-auto max-w-7xl" aria-hidden />
+   806→
+   807→          {/* ── Demo patients ─────────────────────────────────────────────── */}
+   808→          <section
+   809→            id="demo"
+   810→            aria-labelledby="demo-title"
+   811→            className="scroll-mt-28 px-6 py-20 lg:py-28"
+   812→          >
+   813→            <div className="mx-auto max-w-6xl">
+   814→              <motion.div
+   815→                variants={fade.container}
+   816→                initial="hidden"
+   817→                whileInView="visible"
+   818→                viewport={{ once: true, margin: "-80px" }}
+   819→              >
+   820→                <motion.div variants={fade.item} className="flex flex-col gap-3">
+   821→                  <p className="eyebrow">Try it now</p>
+   822→                  <h2
+   823→                    id="demo-title"
+   824→                    className="max-w-2xl font-display text-3xl leading-[1.05] tracking-[-0.02em] sm:text-4xl lg:text-5xl"
+   825→                  >
+   826→                    Three residents, ready to meet.
+   827→                  </h2>
+   828→                  <p className="max-w-xl text-sm text-muted-foreground sm:text-base">
+   829→                    Step into a lounge, or open the clinical shell &mdash; both
+   830→                    seed from the same life story.
+   831→                  </p>
+   832→                </motion.div>
+   833→
+   834→                <div className="grad-line my-10" aria-hidden />
+   835→
+   836→                <div role="region" aria-label="Demo residents">
+   837→                  <PatientsRoster fade={fade} />
+   838→                </div>
+   839→              </motion.div>
+   840→            </div>
+   841→          </section>
+   842→        </main>
+   843→
+   844→        {/* ── Footer ──────────────────────────────────────────────────────── */}
+   845→        <footer className="mt-auto">
+   846→          <div className="grad-line" aria-hidden />
+   847→          <div className="mx-auto max-w-7xl px-6 py-10">
+   848→            <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
+   849→              <div className="max-w-2xl">
+   850→                <div className="flex items-baseline gap-2.5">
+   851→                  <span className="grad-text font-display text-lg tracking-tight">
+   852→                    Smaran
+   853→                  </span>
+   854→                  <span
+   855→                    aria-hidden
+   856→                    className="deva-glow font-deva text-sm text-muted-foreground"
+   857→                  >
+   858→                    स्मरण
+   859→                  </span>
+   860→                </div>
+   861→                <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+   862→                  Smaran is an assistive, non-pharmacological supportive
+   863→                  platform &mdash; not a clinical diagnostic system or medical
+   864→                  treatment. Caregiver-proxy consent. Privacy by design &mdash;
+   865→                  data stays on this server.
+   866→                </p>
+   867→              </div>
+   868→              <p className="text-xs text-muted-foreground nums sm:text-right">
+   869→                &copy; {new Date().getFullYear()} Smaran.
+   870→                <br className="hidden sm:block" />
+   871→                Built for the ones we remember.
+   872→              </p>
+   873→            </div>
+   874→          </div>
+   875→        </footer>
+   876→      </div>
+   877→    </div>
+   878→  );
+   879→}
+   880→

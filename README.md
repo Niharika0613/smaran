@@ -1,66 +1,62 @@
-# Smaran (स्मरण) — Neurological Memory Care Platform
+# Smaran (स्मरण) — Explainable Memory-Care Platform
 
-> **Clinical Reminiscence Therapy & Autobiographical Memory Restoration for Dementia and Alzheimer's Care**
+Non-pharmacological reminiscence therapy for dementia & Alzheimer's.
+Era-filtered real music + archival family photos + iso-principle acoustic
+deceleration for sundowning. Caregiver-proxy consent model. Explainable,
+deterministic clinical decision support + optional AI assist.
 
-Smaran is an enterprise-grade, non-pharmacological neurological music and multi-sensory therapy platform designed for memory care facilities, geriatric neurology clinics, and family caregivers.
+## Stack
+Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui (New York) ·
+Prisma + SQLite · Zustand · TanStack Query · Recharts · Framer Motion ·
+z-ai-web-dev-sdk (AI assist: LLM physician-note draft, VLM photo caption +
+medical-report parse, TTS story read-aloud, image generation).
 
-Rooted in the Sanskrit principle of **स्मरण** (*sacred memory and deep recollection*), the platform synchronizes autobiographical music anchors, vintage family archival media (wedding, anniversary, youth photos), real-time biometric state adaptation, and closed-loop medical reporting.
+## Run locally
 
----
-
-## Key Clinical Features
-
-1. **Autobiographical Reminiscence Bump Calculation**
-   - Applies cognitive neuroscience principles to determine each patient's formative musical memory window (ages 14 to 22).
-   - Features authentic Golden Era Indian music repertoires (Lata Mangeshkar, Madan Mohan, Mohammed Rafi, Mukesh, Kishore Kumar, Manna Dey, Rabindra Sangeet, Classical Ragas).
-
-2. **Multi-Sensory Memory Vault (Photos & Music Synchronisation)**
-   - Allows family members to upload archival photos (weddings, family journeys, graduations) linked directly to milestone songs.
-   - Interactive cinematic projection displays memory photos during music playback, boosting hippocampal recall by >200%.
-
-3. **Dynamic Mood & Iso-Principle Acoustic Entrainment**
-   - Live mood telemetry (Calm, Joyful, Apathetic, Restless, Sundowning/Agitated).
-   - Acute agitation triggers automated 450Hz low-pass frequency filtering, tempo reduction (55–60 BPM), volume ceiling caps, and theta brainwave entrainment.
-
-4. **Closed-Loop Doctor Reports & Monthly Progress Generator**
-   - Logs neurologist appointments, MMSE / MoCA cognitive score trajectories, and medication regimens.
-   - Computes auditable monthly clinical progress reports for neurologists with calm induction rates and sundowning episode aversion metrics.
-
-5. **Zero-Dependency Web Audio Synthesizer**
-   - Built-in Web Audio API engine generates acoustic fingerpicking chord progressions, 432Hz/528Hz Solfeggio tones, ocean swells, and rain masking without third-party streaming dependencies.
-
----
-
-## Quick Start (Local Development)
-
-```powershell
-# 1. Install dependencies
-npm install
-
-# 2. Start Full-Stack Development (API on :8787 + Vite on :5173)
-npm run dev
+```bash
+bun install                 # install dependencies
+bun run db:push             # sync the Prisma schema to the SQLite db
+bun run db:generate         # generate the Prisma client
+bun run prisma/seed.ts      # seed 3 demo patients + 29 real classic songs
+bun run dev                 # start on http://localhost:3000
 ```
 
-Open `http://localhost:5173` in your browser.
+The repo already includes a seeded `db/custom.db` (3 patients, 29 real songs,
+resolved song previews), so it works out of the box after `bun install`.
 
-To run the unified single-process production build:
-```powershell
-npm run build
-npm start
-```
-Open `http://127.0.0.1:8787`.
+## The app
 
----
+One unified shell with role switching:
+- **Landing** — public hero, the science, 1-click demo logins.
+- **Caregiver dashboard** — operational home (today's session, mood, recent
+  listening, add-memory, AI-assist, register patient).
+- **Doctor dashboard** — clinical home (diagnosis/stage/onset/meds, MMSE
+  trajectory with stage thresholds, vitals trend, notes, monthly PDF report).
+- **Patient Lounge** — cinematic listening room: real song audio (30s legal
+  iTunes previews), spinning turntable, album-art memories, mood orb,
+  iso-principle deceleration visual, one-tap controls.
 
-## Deployment (Render)
+## Key API routes
+- `GET /api/patients`, `POST /api/patients` (intake create)
+- `GET /api/patients/[id]`, `GET /api/patients/[id]/tracks?targetBpm=`
+- `GET /api/tracks/[id]/preview` (resolves + caches a legal iTunes preview)
+- `POST /api/sessions/feedback` (implicit adaptive ranking: skip -1 / replay+complete +2 / zoom +3)
+- `POST /api/ai/physician-note` (LLM draft) · `POST /api/ai/photo-caption` (VLM)
+  · `POST /api/ai/medical-parse` (VLM report extraction) · `POST /api/ai/story-tts`
+  · `POST /api/ai/archival-image`
+- `GET /api/reports/monthly-pdf?patientId=` (printable clinical summary)
 
-This repository includes a `render.yaml` blueprint for zero-configuration deployment on **Render**:
+## Scripts
+- `bun run dev` — dev server (port 3000)
+- `bun run lint` — ESLint
+- `bun run db:push` / `db:generate` / `db:migrate`
+- `bun run prisma/seed.ts` — seed demo data
 
-1. Push this repository to your GitHub account.
-2. In [Render Dashboard](https://dashboard.render.com/), click **New** > **Web Service**.
-3. Connect your GitHub repository.
-4. Render automatically detects `render.yaml`:
-   - **Environment:** `Node`
-   - **Build Command:** `npm install && npm run build`
-   - **Start Command:** `npm start`
-5. Click **Deploy Web Service**.
+## Notes
+- Audio: real song metadata + 30-second legal iTunes previews (no copyrighted
+  recordings are shipped). The iso-principle is the visual deceleration +
+  cross-song sequencing.
+- Privacy-by-design: all data stays on the deployment server (SQLite). No
+  third-party cloud.
+- Medical disclaimer: Smaran is an assistive, non-pharmacological supportive
+  platform — **not** a clinical diagnostic system or medical treatment.

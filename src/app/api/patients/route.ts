@@ -6,37 +6,45 @@ export const dynamic = "force-dynamic";
 
 // GET /api/patients — lightweight roster for switcher + landing demo logins
 export async function GET() {
-  const patients = await db.patient.findMany({
-    orderBy: { createdAt: "desc" },
-    include: {
-      _count: { select: { milestones: true, sessionEvents: true } },
-      mmseRecords: { orderBy: { date: "desc" }, take: 1 },
-    },
-  });
+  try {
+    const patients = await db.patient.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        _count: { select: { milestones: true, sessionEvents: true } },
+        mmseRecords: { orderBy: { date: "desc" }, take: 1 },
+      },
+    });
 
-  const summary = patients.map((p) => {
-    const { eraStart, eraEnd } = computeEra(p.birthYear);
-    return {
-      id: p.id,
-      name: p.name,
-      birthYear: p.birthYear,
-      hometown: p.hometown,
-      culture: p.culture,
-      diagnosis: p.diagnosis,
-      primaryLanguage: p.primaryLanguage,
-      sundowningWindow: p.sundowningWindow,
-      avatarColor: p.avatarColor,
-      eraStart,
-      eraEnd,
-      milestoneCount: p._count.milestones,
-      sessionCount: p._count.sessionEvents,
-      latestMmse: p.mmseRecords[0]?.score ?? null,
-      severity: p.severity,
-      stage: p.stage,
-    };
-  });
+    const summary = patients.map((p) => {
+      const { eraStart, eraEnd } = computeEra(p.birthYear);
+      return {
+        id: p.id,
+        name: p.name,
+        birthYear: p.birthYear,
+        hometown: p.hometown,
+        culture: p.culture,
+        diagnosis: p.diagnosis,
+        primaryLanguage: p.primaryLanguage,
+        sundowningWindow: p.sundowningWindow,
+        avatarColor: p.avatarColor,
+        eraStart,
+        eraEnd,
+        milestoneCount: p._count.milestones,
+        sessionCount: p._count.sessionEvents,
+        latestMmse: p.mmseRecords[0]?.score ?? null,
+        severity: p.severity,
+        stage: p.stage,
+      };
+    });
 
-  return NextResponse.json({ patients: summary });
+    return NextResponse.json({ patients: summary });
+  } catch (err: any) {
+    console.error("GET /api/patients error:", err);
+    return NextResponse.json(
+      { error: err?.message || "Failed to fetch patients", stack: err?.stack },
+      { status: 500 }
+    );
+  }
 }
 
 // POST /api/patients — caregiver intake: create a patient with clinical context,
